@@ -1,0 +1,70 @@
+#include <AFMotor.h>
+
+// --- MOTORS ---
+AF_DCMotor conveyor(1); 
+
+// --- SENSORS ---
+const int METAL_PIN = A0;   // Sensor 1
+const int PLASTIC_PIN = A1; // Sensor 2
+
+// --- SETTINGS ---
+const int SPEED_RUN = 180;
+const int BRAKE_DELAY = 50;
+
+// --- THRESHOLDS ---
+// Sensor 1 (Metal): OFF ~0.5V (100), ON ~3.8V (780). Threshold 300.
+// Sensor 2 (Plastic): OFF ~3.8V (780), ON ~0V (0). Threshold 200.
+// NOTE: For Sensor 2, "Detected" means value is LESS than threshold.
+
+void setup() {
+  Serial.begin(9600);
+  
+  // No pinmode needed for Analog Read, but good practice
+  pinMode(METAL_PIN, INPUT);
+  pinMode(PLASTIC_PIN, INPUT);
+  
+  conveyor.setSpeed(SPEED_RUN);
+  conveyor.run(RELEASE);
+  
+  Serial.println("SYSTEM READY");
+  delay(1000);
+  conveyor.run(FORWARD);
+}
+
+void loop() {
+  int metalVal = analogRead(METAL_PIN);
+  int plasticVal = analogRead(PLASTIC_PIN);
+  Serial.println(metalVal);
+  Serial.println(plasticVal);
+  // --- LOGIC ---
+  
+  // 1. Check Metal (Active High)
+  if (metalVal >= 290) { 
+    stopConveyor();
+    Serial.print("METAL DETECTED! Val: ");
+    Serial.println(metalVal);
+    delay(1000); // Sorting Time
+    conveyor.run(FORWARD);
+    conveyor.setSpeed(SPEED_RUN);
+  }
+  
+  // 2. Check Plastic (Active Low - NPN)
+  // If value drops close to 0, object is there.
+  // Note: We add "metalVal < 300" to ensure we don't trigger both at once
+  else if (plasticVal < 40 && metalVal < 290) {
+    stopConveyor();
+    Serial.print("Non E Waste! Val: ");
+    Serial.println(plasticVal);
+    delay(2000); // Sorting Time
+    conveyor.run(FORWARD);
+    conveyor.setSpeed(SPEED_RUN);
+  }
+}
+
+void stopConveyor() {
+  conveyor.run(BACKWARD); // Active Brake
+  conveyor.setSpeed(255);
+  delay(BRAKE_DELAY);
+  conveyor.run(RELEASE);
+  conveyor.setSpeed(0);
+}
